@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Jukebox">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1b0f1e">
+<title>Jukebox</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #1b0f1e; --panel: #281730; --line: #47304f;
+    --text: #fdeee8; --muted: #c5a9bd; --accent: #ff7a4a; --on-accent: #250c04;
+    --display: "Avenir Next Condensed", "Arial Narrow", system-ui, sans-serif;
+    --body: "Avenir Next", system-ui, -apple-system, sans-serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--bg); }
+  body { color: var(--text); font: 500 18px/1.35 var(--body); touch-action: manipulation;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  input, .copy { -webkit-user-select: text; user-select: text; }
+  h1, h2 { font-family: var(--display); margin: 0; line-height: 1.05; text-wrap: balance; }
+  button { font: 700 18px/1 var(--body); min-height: 52px; padding: 0 22px; border: 0; border-radius: 26px;
+    background: var(--accent); color: var(--on-accent); cursor: pointer; }
+  button:active { transform: scale(.96); }
+  button:disabled { background: var(--line); color: var(--text); }
+  :focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+
+  #setup { height: 100%; overflow: auto; padding: 48px 24px; }
+  #setup > div { max-width: 600px; margin: 0 auto; display: grid; gap: 20px; }
+  #setup h1 { font-size: 52px; font-weight: 800; }
+  #setup p { margin: 0; color: var(--muted); }
+  .copy { padding: 14px 16px; background: var(--panel); border-radius: 10px; overflow-wrap: anywhere; color: var(--text); }
+  label { display: grid; gap: 8px; }
+  input { width: 100%; min-width: 0; font: 600 20px/1.2 var(--body); color: var(--text); background: var(--panel);
+    border: 2px solid var(--line); border-radius: 14px; padding: 16px 18px; -webkit-appearance: none; appearance: none; }
+  input::placeholder { color: var(--muted); opacity: 1; }
+  input:focus { outline: none; border-color: var(--accent); }
+  .error { color: #ffc2ab !important; }
+
+  #app { height: var(--vh, 100%); display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+  .col { min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 28px 28px 0; }
+  .side { background: var(--panel); }
+  .col h1 { font-size: 46px; font-weight: 800; margin-bottom: 18px; }
+  .col h2 { font-size: 26px; font-weight: 700; margin: 24px 0 6px; }
+  .search { position: relative; }
+  .search input { font-size: 24px; padding: 19px 100px 19px 22px; }
+  #clear { position: absolute; right: 8px; top: 50%; margin-top: -24px; min-height: 48px; padding: 0 16px; background: transparent; color: var(--text); }
+  .list { list-style: none; margin: 10px 0 0; padding: 0 0 calc(28px + env(safe-area-inset-bottom)); flex: 1; min-height: 0;
+    overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+  .track { display: flex; align-items: center; gap: 16px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+  .track img, .noart { width: 60px; height: 60px; flex: none; border-radius: 4px; object-fit: cover; background: var(--line); pointer-events: none; }
+  .queue .track img, .queue .noart { width: 48px; height: 48px; }
+  .meta { flex: 1; min-width: 0; }
+  .meta div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .title { font-weight: 700; font-size: 20px; }
+  .queue .title { font-size: 18px; }
+  .artist { color: var(--muted); font-size: 16px; }
+  .tag { flex: none; font-size: 14px; font-weight: 700; color: var(--accent); }
+  .hint { color: var(--muted); padding: 20px 0; margin: 0; }
+  #now { display: flex; align-items: center; gap: 20px; min-height: 120px; }
+  #now img, #now .noart { width: 120px; height: 120px; flex: none; border-radius: 6px; object-fit: cover; pointer-events: none; background: var(--line); }
+  #now .title { font: 800 30px/1.1 var(--display); white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  #now .artist { font-size: 18px; margin-top: 4px; }
+  .label { color: var(--accent); font-weight: 700; font-size: 16px; }
+  .credit { color: var(--muted); font-size: 14px; padding: 10px 0 calc(12px + env(safe-area-inset-bottom)); margin: 0; }
+  .queue { padding-bottom: 8px; }
+  #toast { position: fixed; left: 50%; top: calc(20px + env(safe-area-inset-top)); transform: translate(-50%, -160%); max-width: min(90vw, 640px);
+    background: var(--text); color: var(--bg); font-weight: 700; padding: 16px 26px; border-radius: 28px; transition: transform .25s ease-out, visibility .25s; visibility: hidden; pointer-events: none; }
+  #toast.show { transform: translate(-50%, 0); visibility: visible; }
+
+  @media (max-width: 760px), (orientation: portrait) {
+    #app { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr); }
+    .col { padding: 20px 20px 0; }
+    .col h1 { font-size: 36px; margin-bottom: 12px; }
+    .col h2 { margin-top: 14px; }
+    #now, #now img, #now .noart { min-height: 84px; }
+    #now img, #now .noart { width: 84px; height: 84px; }
+    #now .title { font-size: 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
+</style>
+</head>
+<body>
+
+<main id="setup" hidden><div>
+  <h1>Starta jukeboxen</h1>
+  <p id="setupError" class="error" role="alert" hidden></p>
+  <p>Den här adressen ska stå som Redirect URI i din Spotify-app, exakt så här:</p>
+  <div class="copy" id="redirect"></div>
+  <label>Client ID från Spotify
+    <input id="clientId" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="32 tecken">
+  </label>
+  <p id="homeTip" hidden>På iPaden: klistra in ditt Client ID, lägg sedan till sidan på hemskärmen via delaknappen. Öppna den därifrån och logga in först då.</p>
+  <button id="login">Logga in med Spotify</button>
+</div></main>
+
+<main id="app" hidden>
+  <section class="col">
+    <h1>Vad vill du höra?</h1>
+    <div class="search">
+      <input id="q" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Sök låt eller artist" aria-label="Sök låt eller artist">
+      <button id="clear" hidden>Rensa</button>
+    </div>
+    <ul class="list" id="results"></ul>
+  </section>
+  <section class="col side">
+    <div id="now"></div>
+    <h2>Näst på tur</h2>
+    <ul class="list queue" id="queue"></ul>
+    <p class="credit">Musik från Spotify</p>
+  </section>
+</main>
+<div id="toast" role="status"></div>
+
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const API = 'https://api.spotify.com/v1';
+  const AUTH = 'https://accounts.spotify.com';
+  const SCOPES = 'user-read-playback-state user-modify-playback-state user-read-currently-playing';
+  const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
+  const POLL_MS = 10000, IDLE_MS = 60000;
+
+  const store = {
+    get(k) { try { return JSON.parse(localStorage.getItem('jukebox.' + k)); } catch { return null; } },
+    set(k, v) { try { localStorage.setItem('jukebox.' + k, JSON.stringify(v)); } catch {} },
+    del(k) { try { localStorage.removeItem('jukebox.' + k); } catch {} }
+  };
+  class ApiError extends Error { constructor(status, reason) { super(reason || String(status)); this.status = status; this.reason = reason; } }
+
+  let auth = store.get('auth');
+  let wishes = store.get('wishes') || [];
+  let queueUris = [];
+  let pausedUntil = 0;
+
+  /* ---------- Inloggning ---------- */
+  const b64 = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const random = n => b64(crypto.getRandomValues(new Uint8Array(n)));
+
+  async function login() {
+    const id = $('clientId').value.trim();
+    if (!/^[0-9a-f]{32}$/i.test(id)) return showSetup('Client ID ska vara 32 tecken, bara siffror och bokstäverna a–f.');
+    const verifier = random(64), state = random(16);
+    store.set('clientId', id);
+    store.set('pkce', { verifier, state });
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+    location.assign(AUTH + '/authorize?' + new URLSearchParams({
+      client_id: id, response_type: 'code', redirect_uri: REDIRECT, scope: SCOPES, state,
+      code_challenge_method: 'S256', code_challenge: b64(new Uint8Array(hash))
+    }));
+  }
+
+  async function tokenRequest(params) {
+    const r = await fetch(AUTH + '/api/token', { method: 'POST', body: new URLSearchParams(params) });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new ApiError(r.status, data.error);
+    auth = { access: data.access_token, refresh: data.refresh_token || (auth && auth.refresh), expires: Date.now() + data.expires_in * 1000 };
+    store.set('auth', auth);
+  }
+
+  let refreshing = null;
+  function refresh() {
+    refreshing ||= tokenRequest({ grant_type: 'refresh_token', refresh_token: auth.refresh, client_id: store.get('clientId') })
+      .catch(e => {
+        if (e.reason === 'invalid_grant') { auth = null; store.del('auth'); showSetup('Inloggningen har gått ut. Logga in igen.'); }
+        throw e;
+      })
+      .finally(() => { refreshing = null; });
+    return refreshing;
+  }
+
+  async function api(path, opts = {}, retried = false) {
+    if (!auth) throw new ApiError(401);
+    if (Date.now() < pausedUntil) throw new ApiError(429);
+    if (Date.now() > auth.expires - 60000) await refresh();
+    const r = await fetch(API + path, { ...opts, headers: { Authorization: 'Bearer ' + auth.access } });
+    if (r.status === 401 && !retried) { await refresh(); return api(path, opts, true); }
+    if (r.status === 429) pausedUntil = Date.now() + (Number(r.headers.get('Retry-After')) || 20) * 1000;
+    const text = await r.text();
+    let data = null;
+    try { data = JSON.parse(text); } catch {}
+    if (!r.ok) throw new ApiError(r.status, data && data.error && (data.error.reason || data.error.message));
+    return data;
+  }
+
+  function explain(e) {
+    if (e.status === 404) return 'Ingen musik spelas just nu. Säg till värden!';
+    if (e.status === 429) return 'Spotify behöver en kort paus. Försök igen om en stund.';
+    if (e.status === 403) return 'Spotify nekade: ' + (e.reason || 'kontrollera Premium') + '. Säg till värden!';
+    if (e.status) return 'Något gick fel hos Spotify. Försök igen.';
+    return 'Ingen kontakt med nätet. Försök igen.';
+  }
+
+  /* ---------- Rendering ---------- */
+  function el(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function art(t, size) {
+    const imgs = (t.album && t.album.images) || t.images || [];
+    const pick = [...imgs].reverse().find(i => i.width >= size) || imgs[0];
+    if (!pick) return el('div', 'noart');
+    const img = el('img'); img.src = pick.url; img.alt = ''; img.draggable = false;
+    return img;
+  }
+  const artists = t => t.artists ? t.artists.map(a => a.name).join(', ') : (t.show ? t.show.name : '');
+  function meta(t) {
+    const m = el('div', 'meta');
+    m.append(el('div', 'title', t.name), el('div', 'artist', artists(t)));
+    return m;
+  }
+  const hint = text => el('li', 'hint', text);
+
+  let toastTimer;
+  function toast(text) {
+    $('toast').textContent = text;
+    $('toast').classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => $('toast').classList.remove('show'), 3500);
+  }
+
+  /* ---------- Kön ---------- */
+  let lastQueue = '';
+  async function loadQueue() {
+    let data;
+    try { data = await api('/me/player/queue'); }
+    catch (e) { if (!lastQueue && auth) $('queue').replaceChildren(hint(explain(e))); return; }
+    const now = data && data.currently_playing;
+    const queue = ((data && data.queue) || []).filter(Boolean);
+    queueUris = queue.map(t => t.uri);
+    // En önskad låt är klar när den spelas, eller när den lämnat kön en stund efter att den lades till.
+    wishes = wishes.filter(w => !(now && now.uri === w.uri) && (queueUris.includes(w.uri) || Date.now() - w.at < 15000));
+    store.set('wishes', wishes);
+
+    const key = JSON.stringify([now && now.uri, queueUris, wishes.map(w => w.uri)]);
+    if (key === lastQueue) return;
+    lastQueue = key;
+
+    if (now) {
+      const m = meta(now); m.prepend(el('div', 'label', 'Spelas nu'));
+      $('now').replaceChildren(art(now, 240), m);
+    } else {
+      $('now').replaceChildren(el('p', 'hint', 'Inget spelas just nu.'));
+    }
+    const left = wishes.map(w => w.uri);
+    $('queue').replaceChildren(...(queue.length ? queue.map(t => {
+      const li = el('li', 'track');
+      li.append(art(t, 96), meta(t));
+      const i = left.indexOf(t.uri);
+      if (i >= 0) { left.splice(i, 1); li.append(el('span', 'tag', 'Önskad')); }
+      return li;
+    }) : [hint('Kön är tom. Önska första låten!')]));
+  }
+
+  async function loadDevice() {
+    try {
+      const p = await api('/me/player');
+      if (p && p.device && p.device.id) store.set('device', p.device.id);
+    } catch {}
+  }
+
+  async function add(track, btn) {
+    if (wishes.some(w => w.uri === track.uri)) { btn.textContent = 'I kön'; btn.disabled = true; return toast('Den ligger redan i kön.'); }
+    btn.disabled = true; btn.textContent = 'Lägger till';
+    const path = '/me/player/queue?uri=' + encodeURIComponent(track.uri);
+    try {
+      try { await api(path, { method: 'POST' }); }
+      catch (e) {
+        const device = store.get('device');
+        if (e.status !== 404 || !device) throw e;
+        await api(path + '&device_id=' + encodeURIComponent(device), { method: 'POST' });
+      }
+      wishes.push({ uri: track.uri, at: Date.now() });
+      store.set('wishes', wishes);
+      btn.textContent = 'I kön';
+      toast(track.name + ' ligger i kön!');
+      setTimeout(loadQueue, 800);
+      setTimeout(loadQueue, 3000);
+    } catch (e) {
+      btn.disabled = false; btn.textContent = 'Lägg till';
+      toast(explain(e));
+    }
+  }
+
+  /* ---------- Sök ---------- */
+  let searchTimer, searchNo = 0;
+  const idleHint = () => $('results').replaceChildren(hint('Sök efter en låt och tryck på Lägg till.'));
+
+  async function search() {
+    const q = $('q').value.trim(), no = ++searchNo;
+    if (!q) return idleHint();
+    try {
+      const data = await api('/search?' + new URLSearchParams({ q, type: 'track', limit: '10' }));
+      if (no !== searchNo) return;
+      const items = ((data.tracks && data.tracks.items) || []).filter(t => t && t.is_playable !== false);
+      $('results').replaceChildren(...(items.length ? items.map(t => {
+        const li = el('li', 'track');
+        const queued = wishes.some(w => w.uri === t.uri);
+        const btn = el('button', '', queued ? 'I kön' : 'Lägg till');
+        btn.disabled = queued;
+        btn.setAttribute('aria-label', 'Lägg till ' + t.name);
+        btn.addEventListener('click', () => add(t, btn));
+        li.append(art(t, 120), meta(t), btn);
+        return li;
+      }) : [hint('Inga träffar. Prova en annan stavning.')]));
+      $('results').scrollTop = 0;
+    } catch (e) {
+      if (no === searchNo && auth) $('results').replaceChildren(hint(explain(e)));
+    }
+  }
+  function clearSearch() {
+    clearTimeout(searchTimer); searchNo++;
+    $('q').value = ''; $('clear').hidden = true; idleHint();
+  }
+
+  /* ---------- Start ---------- */
+  function showSetup(error) {
+    $('app').hidden = true; $('setup').hidden = false;
+    $('redirect').textContent = REDIRECT;
+    $('setupError').hidden = !error; $('setupError').textContent = error || '';
+    const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+    $('homeTip').hidden = !!standalone;
+  }
+
+  let polling = false;
+  function showApp() {
+    $('setup').hidden = true; $('app').hidden = false;
+    idleHint(); loadQueue(); loadDevice();
+    if (polling) return;
+    polling = true;
+    setInterval(() => { if (auth && !document.hidden) loadQueue(); }, POLL_MS);
+    setInterval(() => { if (auth && !document.hidden) loadDevice(); }, 60000);
+  }
+
+  $('login').addEventListener('click', login);
+  $('clientId').addEventListener('input', () => {
+    // Client ID följer med i adressen så att hemskärmsikonen får med det. Det är inte hemligt.
+    const id = $('clientId').value.trim();
+    if (/^[0-9a-f]{32}$/i.test(id)) history.replaceState(null, '', REDIRECT + '?c=' + id);
+  });
+  $('q').addEventListener('input', () => {
+    $('clear').hidden = !$('q').value;
+    clearTimeout(searchTimer); searchTimer = setTimeout(search, 450);
+  });
+  $('q').addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(searchTimer); search(); $('q').blur(); } });
+  $('clear').addEventListener('click', () => { clearSearch(); $('q').focus(); });
+  $('results').addEventListener('touchmove', () => $('q').blur(), { passive: true });
+
+  // Nollställ sökningen när ingen rört skärmen på en stund.
+  let idleTimer, wake = null;
+  function touched() {
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => { $('q').blur(); clearSearch(); }, IDLE_MS);
+    if (navigator.wakeLock && (!wake || wake.released)) navigator.wakeLock.request('screen').then(w => { wake = w; }).catch(() => {});
+  }
+  ['pointerdown', 'input'].forEach(n => document.addEventListener(n, touched));
+  ['contextmenu', 'gesturestart', 'dragstart'].forEach(n => document.addEventListener(n, e => { if (!$('app').hidden) e.preventDefault(); }));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && auth) loadQueue(); });
+
+  // Håll sidan ovanför skärmtangentbordet.
+  if (window.visualViewport) {
+    const fit = () => { document.documentElement.style.setProperty('--vh', visualViewport.height + 'px'); scrollTo(0, 0); };
+    visualViewport.addEventListener('resize', fit); fit();
+  }
+
+  (async () => {
+    const p = new URLSearchParams(location.search);
+    $('clientId').value = p.get('c') || store.get('clientId') || '';
+    if (p.has('code') || p.has('error')) {
+      const pkce = store.get('pkce');
+      store.del('pkce');
+      history.replaceState(null, '', REDIRECT);
+      if (p.has('error')) return showSetup('Inloggningen avbröts (' + p.get('error') + ').');
+      if (!pkce || pkce.state !== p.get('state')) { if (auth) return showApp(); return showSetup('Inloggningen kunde inte slutföras. Försök igen i samma fönster.'); }
+      try {
+        await tokenRequest({ grant_type: 'authorization_code', code: p.get('code'), redirect_uri: REDIRECT, client_id: store.get('clientId'), code_verifier: pkce.verifier });
+      } catch (e) { return showSetup('Inloggningen misslyckades (' + e.message + '). Försök igen.'); }
+    }
+    auth ? showApp() : showSetup();
+  })();
+})();
+</script>
+</body>
+</html>
